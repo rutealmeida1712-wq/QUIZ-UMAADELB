@@ -31,7 +31,7 @@ import type {
 } from './types';
 
 function AppShell() {
-  const { firebaseUser, isAdmin, authReady } = useAuth();
+  const { firebaseUser, isAdmin, authReady, authError, refreshProfile, signOut } = useAuth();
   const [route, setRoute] = useState<AppRoute>('inicio');
   const [selectedChallenge, setSelectedChallenge] = useState<Challenge | null>(null);
 
@@ -129,6 +129,30 @@ function AppShell() {
   return (
     <div className="min-h-screen bg-[#F4F5F7] text-[#0E1726] flex flex-col">
       <Navbar route={route} onNavigate={handleNavigate} />
+
+      {authError && firebaseUser && (
+        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-300 text-sm text-amber-950 flex flex-wrap items-center justify-between gap-3">
+            <span>{authError}</span>
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={refreshProfile}
+                className="text-xs font-semibold underline cursor-pointer"
+              >
+                Tentar novamente
+              </button>
+              <button
+                type="button"
+                onClick={signOut}
+                className="text-xs font-semibold text-red-800 underline cursor-pointer"
+              >
+                Sair
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {dataError && firebaseUser && (
         <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4">

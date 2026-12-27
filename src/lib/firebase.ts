@@ -77,18 +77,33 @@ export function parseFriendlyError(err: unknown): string {
     return 'Limite diário do banco de dados atingido. O uso é redefinido à meia-noite (horário do Pacífico).';
   }
   if (raw.includes('permission-denied') || raw.includes('Missing or insufficient permissions')) {
-    return 'Sem permissão para executar esta ação. Verifique se sua conta está autenticada e verificada.';
+    return 'Sem permissão para executar esta ação. Verifique se sua conta Google possui e-mail verificado e tente novamente.';
   }
-  if (raw.includes('popup-closed-by-user')) {
-    return 'Login cancelado antes de concluir.';
+  if (raw.includes('popup-closed-by-user') || raw.includes('cancelled-popup-request')) {
+    return 'Login cancelado antes de concluir. Clique novamente para entrar.';
   }
   if (raw.includes('popup-blocked')) {
     return 'O navegador bloqueou a janela de login. Permita pop-ups para este site e tente novamente.';
   }
+  if (raw.includes('unauthorized-domain')) {
+    return 'Este endereço ainda não está autorizado para login Google no Firebase. Avise o administrador.';
+  }
+  if (raw.includes('operation-not-allowed')) {
+    return 'O login com Google não está habilitado no Firebase neste projeto.';
+  }
+  if (raw.includes('network-request-failed')) {
+    return 'Sem conexão com o servidor de login. Verifique sua internet e tente novamente.';
+  }
+  if (raw.includes('user-disabled')) {
+    return 'Esta conta foi desativada no sistema. Fale com a liderança.';
+  }
+  if (raw.includes('account-exists-with-different-credential')) {
+    return 'Já existe uma conta cadastrada com este e-mail usando outro método de acesso.';
+  }
   try {
     const parsed = JSON.parse(raw) as FirestoreErrorInfo;
     if (parsed.error?.includes('permission-denied') || parsed.error?.includes('insufficient permissions')) {
-      return 'Acesso negado pelas regras de segurança do Firestore.';
+      return 'Acesso negado pelas regras de segurança. Verifique se sua conta está autenticada com e-mail verificado.';
     }
     return parsed.error || 'Ocorreu um erro ao comunicar com o servidor.';
   } catch {

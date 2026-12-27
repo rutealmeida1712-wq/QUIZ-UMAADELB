@@ -128,7 +128,7 @@ export async function ensureUserProfile(firebaseUser: {
       firebaseUser.email,
       firebaseUser.emailVerified
     );
-    // Ensure leaderboard doc exists for legacy/manual users
+    // Ensure leaderboard doc exists for legacy/manual users (non-fatal on login)
     try {
       const lbSnap = await getDoc(doc(db, 'leaderboard', firebaseUser.uid));
       if (!lbSnap.exists()) {
@@ -151,9 +151,13 @@ export async function ensureUserProfile(firebaseUser: {
         );
       }
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `leaderboard/${firebaseUser.uid}`);
+      console.warn('Não foi possível sincronizar o registro no ranking ao entrar:', err);
     }
     return { profile: existingProfile, isAdmin: adminFlag || existingProfile.role === 'admin' };
+  }
+
+  if (!firebaseUser.emailVerified) {
+    throw new Error('Seu e-mail precisa estar verificado na conta Google para acessar a plataforma.');
   }
 
   // First-time sign-in creation

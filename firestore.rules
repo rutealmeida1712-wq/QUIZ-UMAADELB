@@ -263,7 +263,7 @@ service cloud.firestore {
 
     // ---- Leaderboard Collection (Public Non-PII Ranking) ----
     match /leaderboard/{userId} {
-      allow get: if isValidId(userId) && (isAdmin() || (isSignedIn() && existing().hidden == false));
+      allow get: if isValidId(userId) && (isAdmin() || isOwner(userId) || (isSignedIn() && existing().hidden == false));
       allow list: if isAdmin() || (isSignedIn() && resource.data.hidden == false);
       allow create: if isValidId(userId) &&
         isVerifiedEmail() &&

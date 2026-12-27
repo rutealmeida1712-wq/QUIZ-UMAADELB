@@ -63,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       setProfile(result.profile);
       setIsAdmin(result.isAdmin);
+      setAuthError(null);
     } catch (err) {
       setAuthError(parseFriendlyError(err));
     }
