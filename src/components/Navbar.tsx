@@ -16,7 +16,7 @@ interface NavbarProps {
 }
 
 export function Navbar({ route, onNavigate }: NavbarProps) {
-  const { firebaseUser, profile, isAdmin, signInWithGoogle, signOut, authLoading, settings } =
+  const { firebaseUser, profile, isAdmin, signOut, authLoading, settings } =
     useAuth();
 
   const navItems: { id: AppRoute; label: string; icon: typeof Home }[] = firebaseUser
@@ -77,11 +77,17 @@ export function Navbar({ route, onNavigate }: NavbarProps) {
             {!firebaseUser ? (
               <button
                 type="button"
-                onClick={signInWithGoogle}
+                onClick={() => {
+                  const input = document.getElementById('login-username');
+                  if (input) {
+                    input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    input.focus();
+                  }
+                }}
                 disabled={authLoading}
                 className="px-4 py-2 rounded-lg bg-[#0E1726] text-white text-sm font-medium hover:bg-[#1D3557] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
               >
-                {authLoading ? 'Entrando...' : 'Entrar'}
+                Entrar
               </button>
             ) : (
               <div className="flex items-center gap-2">

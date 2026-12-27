@@ -9,11 +9,18 @@ import {
 } from 'react';
 import {
   onAuthStateChanged,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
-import { auth, googleProvider, parseFriendlyError, testConnection } from '../lib/firebase';
+import {
+  auth,
+  googleProvider,
+  parseFriendlyError,
+  testConnection,
+  usernameToAuthEmail,
+} from '../lib/firebase';
 import { ensureUserProfile, fetchAppSettings, updateOwnPresence } from '../lib/firestoreService';
 import { DEFAULT_SETTINGS, type AppSettings, type UserProfile } from '../types';
 
@@ -25,6 +32,7 @@ interface AuthContextValue {
   authLoading: boolean;
   authError: string | null;
   settings: AppSettings;
+  signInWithUsernamePassword: (username: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -120,6 +128,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [firebaseUser?.uid, profile?.uid]);
 
+  const signInWithUsernamePassword = useCallback(async (username: string, password: string) => {
+    setAuthError(null);
+    const trimmedUser = username.trim();
+    if (trimmedUser.length < 2) {
+      setAuthError('Digite seu nome de usuário.');
+      return;
+    }
+    if (password.length < 6) {
+      setAuthError('Digite sua senha (mínimo 6 caracteres).');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const authEmail = usernameToAuthEmail(trimmedUser);
+      await signInWithEmailAndPassword(auth, authEmail, password);
+    } catch (err) {
+      setAuthError(parseFriendlyError(err));
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
+
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
     setAuthLoading(true);
@@ -157,6 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         authLoading,
         authError,
         settings,
+        signInWithUsernamePassword,
         signInWithGoogle,
         signOut,
         refreshProfile,

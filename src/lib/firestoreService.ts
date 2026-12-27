@@ -14,14 +14,18 @@ import {
   writeBatch,
   type Timestamp,
 } from 'firebase/firestore';
+import { createUserWithEmailAndPassword, signOut as firebaseSignOut } from 'firebase/auth';
 import {
   auth,
   db,
+  disposeSecondaryApp,
+  getSecondaryAuth,
   getTodayDateKeyAcre,
   handleFirestoreError,
   OperationType,
   sanitizeUsername,
   toIdSlug,
+  usernameToAuthEmail,
 } from './firebase';
 import { SEED_ANNOUNCEMENTS, SEED_QUESTIONS } from './seedData';
 import {
@@ -90,9 +94,13 @@ export async function saveAppSettings(
 }
 
 // ---- User Profile & Admin Check ----
-export async function checkIsAdminUser(uid: string, email: string | null | undefined, emailVerified: boolean): Promise<boolean> {
+export async function checkIsAdminUser(
+  uid: string,
+  email: string | null | undefined,
+  emailVerified: boolean
+): Promise<boolean> {
   if (emailVerified && isBootstrapAdminEmail(email)) return true;
-  if (!uid || !emailVerified) return false;
+  if (!uid) return false;
   try {
     const snap = await getDoc(doc(db, 'admins', uid));
     return snap.exists();
@@ -415,6 +423,90 @@ export async function adminCreateManualUser(data: {
     return uid;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `users/${uid}`);
+  }
+}
+
+export async function adminCreateUserWithPassword(data: {
+  displayName: string;
+  username: string;
+  password: string;
+  email?: string;
+  group: UserGroup;
+  role?: 'participant' | 'admin';
+}): Promise<{ uid: string; username: string; authEmail: string }> {
+  const cleanName = data.displayName.trim().slice(0, 80);
+  if (cleanName.length < 2) {
+    throw new Error('Informe um nome completo com pelo menos 2 caracteres.');
+  }
+  const cleanUsername = sanitizeUsername(data.username);
+  if (cleanUsername.length < 2) {
+    throw new Error('Informe um nome de usuário válido (mínimo 2 caracteres).');
+  }
+  const cleanPassword = data.password;
+  if (cleanPassword.length < 6) {
+    throw new Error('A senha deve ter pelo menos 6 caracteres.');
+  }
+
+  const rawEmail = (data.email || '').trim().toLowerCase();
+  const authEmail = usernameToAuthEmail(cleanUsername);
+  const profileEmail = rawEmail && rawEmail.includes('@')
+    ? rawEmail.slice(0, 160)
+    : authEmail;
+  const role: 'participant' | 'admin' = data.role === 'admin' ? 'admin' : 'participant';
+
+  const secondaryAuth = await getSecondaryAuth();
+  let newUid = '';
+  try {
+    const cred = await createUserWithEmailAndPassword(secondaryAuth, authEmail, cleanPassword);
+    newUid = cred.user.uid;
+  } finally {
+    try {
+      await firebaseSignOut(secondaryAuth);
+    } catch {
+      // ignore sign-out error on secondary instance
+    }
+    await disposeSecondaryApp();
+  }
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'users', newUid), {
+      uid: newUid,
+      displayName: cleanName,
+      username: cleanUsername,
+      email: profileEmail,
+      group: data.group,
+      bio: 'Cadastro realizado pela liderança.',
+      photoURL: '',
+      role,
+      blocked: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'leaderboard', newUid), {
+      uid: newUid,
+      displayName: cleanName,
+      username: cleanUsername,
+      group: data.group,
+      photoURL: '',
+      totalPoints: 0,
+      totalCorrect: 0,
+      totalAnswered: 0,
+      daysParticipated: 0,
+      streak: 0,
+      hidden: false,
+      updatedAt: serverTimestamp(),
+    });
+    if (role === 'admin') {
+      batch.set(doc(db, 'admins', newUid), {
+        uid: newUid,
+        grantedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    return { uid: newUid, username: cleanUsername, authEmail };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `users/${newUid}`);
   }
 }
 

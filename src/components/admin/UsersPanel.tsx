@@ -1,5 +1,20 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Ban, CheckCircle2, Clock, Pencil, Plus, Shield, Trash2, Wifi, X } from 'lucide-react';
+import {
+  Ban,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Pencil,
+  Plus,
+  Shield,
+  Trash2,
+  Wifi,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   formatLastSeenBR,
@@ -8,7 +23,7 @@ import {
   sanitizeUsername,
 } from '../../lib/firebase';
 import {
-  adminCreateManualUser,
+  adminCreateUserWithPassword,
   adminDeleteUser,
   adminUpdateUser,
 } from '../../lib/firestoreService';
@@ -34,9 +49,17 @@ export function UsersPanel({ users, leaderboard, onChanged }: UsersPanelProps) {
   const [showAdd, setShowAdd] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [group, setGroup] = useState<UserGroup>('Jovens');
   const [role, setRole] = useState<UserRole>('participant');
+  const [createdCreds, setCreatedCreds] = useState<{
+    displayName: string;
+    username: string;
+    password: string;
+  } | null>(null);
+  const [copiedCreds, setCopiedCreds] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmDeleteUser, setConfirmDeleteUser] = useState<UserProfile | null>(null);
   const [deleteSubs, setDeleteSubs] = useState(true);
@@ -112,44 +135,81 @@ export function UsersPanel({ users, leaderboard, onChanged }: UsersPanelProps) {
       return a.displayName.localeCompare(b.displayName, 'pt-BR');
     });
 
+  function generateReadablePassword() {
+    const num = Math.floor(1000 + Math.random() * 9000);
+    setPassword(`Umaa-${num}`);
+    setShowPassword(true);
+  }
+
+  async function handleCopyCredentials() {
+    if (!createdCreds) return;
+    const text = `Acesso Quiz UMAADELB\nNome: ${createdCreds.displayName}\nUsuário: ${createdCreds.username}\nSenha: ${createdCreds.password}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedCreds(true);
+      window.setTimeout(() => setCopiedCreds(false), 3000);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  }
+
   async function handleAdd(e: FormEvent) {
     e.preventDefault();
     setError(null);
     const cleanName = displayName.trim();
+    const cleanUser = sanitizeUsername(username || cleanName);
     const cleanEmail = email.trim().toLowerCase();
     if (cleanName.length < 2) {
       setError('Digite o nome completo do usuário (mínimo 2 letras).');
       return;
     }
-    if (!cleanEmail.includes('@')) {
-      setError('Digite um e-mail válido.');
+    if (cleanUser.length < 2) {
+      setError('Digite um nome de usuário válido (mínimo 2 caracteres).');
       return;
     }
-    if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+    if (password.length < 6) {
+      setError('A senha deve ter pelo menos 6 caracteres.');
+      return;
+    }
+    if (cleanEmail && !cleanEmail.includes('@')) {
+      setError('Se informar um e-mail, digite um endereço válido.');
+      return;
+    }
+    if (users.some((u) => u.username.toLowerCase() === cleanUser.toLowerCase())) {
+      setError(`O nome de usuário "@${cleanUser}" já está em uso. Escolha outro.`);
+      return;
+    }
+    if (cleanEmail && users.some((u) => u.email.toLowerCase() === cleanEmail)) {
       setError('Já existe um usuário cadastrado com este e-mail.');
       return;
     }
-    const finalUsername = username.trim()
-      ? sanitizeUsername(username)
-      : sanitizeUsername(cleanEmail.split('@')[0] || cleanName);
 
     setSaving(true);
     try {
-      await adminCreateManualUser({
+      const created = await adminCreateUserWithPassword({
         displayName: cleanName,
-        username: finalUsername,
-        email: cleanEmail,
+        username: cleanUser,
+        password,
+        email: cleanEmail || undefined,
         group,
         role,
       });
+      setCreatedCreds({
+        displayName: cleanName,
+        username: created.username,
+        password,
+      });
+      setCopiedCreds(false);
       setDisplayName('');
       setUsername('');
+      setPassword('');
+      setShowPassword(false);
       setEmail('');
       setGroup('Jovens');
       setRole('participant');
       setShowAdd(false);
       await onChanged();
-      flash(`Usuário "${cleanName}" inserido com sucesso.`);
+      flash(`Usuário "${cleanName}" (@${created.username}) criado com senha.`);
     } catch (err) {
       setError(parseFriendlyError(err));
     } finally {
@@ -259,6 +319,46 @@ export function UsersPanel({ users, leaderboard, onChanged }: UsersPanelProps) {
         </div>
       )}
 
+      {createdCreds && (
+        <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-5 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-emerald-800">
+                Acesso criado com sucesso
+              </p>
+              <h3 className="font-display text-base font-bold text-[#0E1726]">
+                {createdCreds.displayName}
+              </h3>
+              <p className="text-xs text-emerald-950 mt-1 tabular-nums">
+                Usuário: <strong className="font-mono">{createdCreds.username}</strong> · Senha:{' '}
+                <strong className="font-mono">{createdCreds.password}</strong>
+              </p>
+              <p className="text-[11px] text-emerald-800 mt-1">
+                Anote ou copie agora — por segurança, a senha não fica salva de forma visível após
+                fechar este aviso.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCreatedCreds(null)}
+              className="p-1 text-emerald-800 hover:bg-emerald-100 rounded cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleCopyCredentials}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 cursor-pointer"
+            >
+              {copiedCreds ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedCreds ? 'Acesso copiado!' : 'Copiar usuário e senha'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {showAdd && (
         <form
           onSubmit={handleAdd}
@@ -266,7 +366,7 @@ export function UsersPanel({ users, leaderboard, onChanged }: UsersPanelProps) {
         >
           <div className="flex items-center justify-between">
             <h3 className="font-display text-base font-bold text-[#0E1726]">
-              Inserir novo usuário
+              Inserir novo usuário com senha
             </h3>
             <button
               type="button"
@@ -276,8 +376,8 @@ export function UsersPanel({ users, leaderboard, onChanged }: UsersPanelProps) {
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <div className="lg:col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div>
               <label className="block text-xs font-semibold text-[#0E1726] mb-1">
                 Nome completo
               </label>
@@ -294,31 +394,62 @@ export function UsersPanel({ users, leaderboard, onChanged }: UsersPanelProps) {
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#0E1726] mb-1">
-                E-mail
-              </label>
-              <input
-                type="email"
-                placeholder="maria@gmail.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                maxLength={160}
-                className="w-full px-3 py-2 rounded-lg border border-[#E2E6ED] bg-[#F9FAFB] text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#0E1726] mb-1">
-                Usuário (opcional)
+                Nome de usuário (login)
               </label>
               <input
                 type="text"
-                placeholder="maria.oliveira"
+                placeholder="Ex.: maria.oliveira"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                maxLength={32}
-                className="w-full px-3 py-2 rounded-lg border border-[#E2E6ED] bg-[#F9FAFB] text-sm"
+                required
+                maxLength={28}
+                autoCapitalize="none"
+                spellCheck={false}
+                className="w-full px-3 py-2 rounded-lg border border-[#E2E6ED] bg-[#F9FAFB] text-sm font-mono"
               />
+              {username.trim().length > 0 && (
+                <p className="text-[11px] text-[#5A6577] mt-1 font-mono">
+                  Login final: {sanitizeUsername(username)}
+                </p>
+              )}
             </div>
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-semibold text-[#0E1726]">
+                  Senha (mín. 6 caracteres)
+                </label>
+                <button
+                  type="button"
+                  onClick={generateReadablePassword}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B87314] hover:underline cursor-pointer"
+                >
+                  <KeyRound className="w-3 h-3" />
+                  Gerar
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Digite ou gere a senha"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={6}
+                  className="w-full pl-3 pr-9 py-2 rounded-lg border border-[#E2E6ED] bg-[#F9FAFB] text-sm font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  className="p-1.5 text-[#5A6577] hover:text-[#0E1726] absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[#0E1726] mb-1">
                 Grupo
@@ -333,22 +464,40 @@ export function UsersPanel({ users, leaderboard, onChanged }: UsersPanelProps) {
                 <option value="Liderança">Liderança</option>
               </select>
             </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-            <div className="flex items-center gap-3">
-              <label className="text-xs font-semibold text-[#0E1726]">Função:</label>
+            <div>
+              <label className="block text-xs font-semibold text-[#0E1726] mb-1">
+                Função
+              </label>
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as UserRole)}
-                className="px-3 py-1.5 rounded-lg border border-[#E2E6ED] bg-[#F9FAFB] text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-[#E2E6ED] bg-[#F9FAFB] text-sm"
               >
                 <option value="participant">Participante</option>
                 <option value="admin">Administrador</option>
               </select>
             </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#0E1726] mb-1">
+                E-mail (opcional)
+              </label>
+              <input
+                type="email"
+                placeholder="Gerado automaticamente se vazio"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                maxLength={160}
+                className="w-full px-3 py-2 rounded-lg border border-[#E2E6ED] bg-[#F9FAFB] text-sm"
+              />
+            </div>
+          </div>
 
-            <div className="flex justify-end gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <p className="text-xs text-[#5A6577]">
+              O participante entra na tela inicial usando apenas o <strong>nome de usuário</strong>{' '}
+              e a <strong>senha</strong>. A senha é protegida diretamente pelo Firebase Auth.
+            </p>
+            <div className="flex justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowAdd(false)}
@@ -361,14 +510,10 @@ export function UsersPanel({ users, leaderboard, onChanged }: UsersPanelProps) {
                 disabled={saving}
                 className="px-5 py-2 rounded-lg bg-[#B87314] text-white text-sm font-semibold hover:bg-[#9A5E0D] cursor-pointer disabled:opacity-60"
               >
-                {saving ? 'Inserindo...' : 'Inserir usuário'}
+                {saving ? 'Cadastrando...' : 'Criar usuário e senha'}
               </button>
             </div>
           </div>
-          <p className="text-xs text-[#5A6577]">
-            O usuário é adicionado imediatamente na lista e no ranking. O acesso individual ao quiz
-            é feito pelo participante via login com conta Google.
-          </p>
         </form>
       )}
 

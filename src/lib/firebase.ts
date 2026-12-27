@@ -1,5 +1,11 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { deleteApp, getApps, initializeApp } from 'firebase/app';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  inMemoryPersistence,
+  setPersistence,
+  type Auth,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -8,6 +14,35 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export const INTERNAL_AUTH_DOMAIN = 'umaadelb.app';
+
+export function usernameToAuthEmail(input: string): string {
+  const trimmed = input.trim().toLowerCase();
+  if (trimmed.includes('@')) return trimmed;
+  return `${sanitizeUsername(trimmed)}@${INTERNAL_AUTH_DOMAIN}`;
+}
+
+export async function getSecondaryAuth(): Promise<Auth> {
+  const name = 'admin-user-creator';
+  const existing = getApps().find((a) => a.name === name);
+  const secondaryApp = existing ? existing : initializeApp(firebaseConfig, name);
+  const secondaryAuth = getAuth(secondaryApp);
+  await setPersistence(secondaryAuth, inMemoryPersistence);
+  return secondaryAuth;
+}
+
+export async function disposeSecondaryApp(): Promise<void> {
+  const name = 'admin-user-creator';
+  const existing = getApps().find((a) => a.name === name);
+  if (existing) {
+    try {
+      await deleteApp(existing);
+    } catch {
+      // ignore cleanup errors
+    }
+  }
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -86,10 +121,28 @@ export function parseFriendlyError(err: unknown): string {
     return 'O navegador bloqueou a janela de login. Permita pop-ups para este site e tente novamente.';
   }
   if (raw.includes('unauthorized-domain')) {
-    return 'Este endereço ainda não está autorizado para login Google no Firebase. Avise o administrador.';
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    return host
+      ? `Este endereço (${host}) ainda não está autorizado para login Google no Firebase. Adicione exatamente "${host}" em Domínios autorizados.`
+      : 'Este endereço ainda não está autorizado para login Google no Firebase. Avise o administrador.';
   }
   if (raw.includes('operation-not-allowed')) {
-    return 'O login com Google não está habilitado no Firebase neste projeto.';
+    return 'O login por usuário e senha ainda precisa ser ativado no Firebase (Authentication → Sign-in method → E-mail/senha).';
+  }
+  if (raw.includes('invalid-credential') || raw.includes('wrong-password') || raw.includes('user-not-found')) {
+    return 'Usuário ou senha incorretos. Confira os dados com a liderança e tente novamente.';
+  }
+  if (raw.includes('email-already-in-use')) {
+    return 'Este nome de usuário já está cadastrado. Escolha outro usuário.';
+  }
+  if (raw.includes('weak-password')) {
+    return 'A senha é muito fraca. Use pelo menos 6 caracteres.';
+  }
+  if (raw.includes('invalid-email')) {
+    return 'Nome de usuário inválido. Use apenas letras, números, ponto, traço ou sublinhado.';
+  }
+  if (raw.includes('too-many-requests')) {
+    return 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
   }
   if (raw.includes('network-request-failed')) {
     return 'Sem conexão com o servidor de login. Verifique sua internet e tente novamente.';

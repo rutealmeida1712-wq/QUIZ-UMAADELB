@@ -1,9 +1,35 @@
-import { ArrowRight, Award, BookOpen, CalendarClock, ShieldCheck } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  CalendarClock,
+  Eye,
+  EyeOff,
+  Lock,
+  ShieldCheck,
+  User as UserIcon,
+} from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { ASSETS } from '../types';
 
 export function LandingView() {
-  const { signInWithGoogle, authLoading, authError, clearAuthError, settings } = useAuth();
+  const {
+    signInWithUsernamePassword,
+    signInWithGoogle,
+    authLoading,
+    authError,
+    clearAuthError,
+    settings,
+  } = useAuth();
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    await signInWithUsernamePassword(username, password);
+  };
 
   const pillars = [
     {
@@ -36,44 +62,123 @@ export function LandingView() {
                 <span>ASSEMBLEIA DE DEUS EL&apos; BETEL</span>
               </div>
 
-              <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-extrabold leading-[1.06] tracking-tight [text-wrap:balance] mb-5">
+              <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-extrabold leading-[1.06] tracking-tight [text-wrap:balance] mb-4">
                 {settings.slogan}
               </h1>
 
-              <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl mb-8">
+              <p className="text-base text-slate-300 leading-relaxed max-w-xl mb-6">
                 Plataforma oficial de quiz bíblico diário da{' '}
                 {settings.orgSubtitle ||
                   "União de Mocidade e Adolescentes da Assembleia de Deus El' Betel"}
-                . Estude as Escrituras, responda aos desafios e fortaleça sua caminhada em comunhão.
+                . Entre com o usuário e a senha cadastrados pela liderança.
               </p>
 
-              {authError && (
-                <div className="mb-5 p-3.5 rounded-lg bg-red-950/60 border border-red-400/40 text-sm text-red-100 flex items-start justify-between gap-3">
-                  <span>{authError}</span>
-                  <button
-                    type="button"
-                    onClick={clearAuthError}
-                    className="text-xs underline shrink-0 cursor-pointer"
-                  >
-                    Fechar
-                  </button>
-                </div>
-              )}
+              {/* Username & Password Login Form */}
+              <div className="bg-white text-[#0E1726] rounded-xl p-5 sm:p-6 max-w-md shadow-xl space-y-4">
+                <form onSubmit={handleSubmit} className="space-y-3.5">
+                  <div>
+                    <label
+                      htmlFor="login-username"
+                      className="block text-xs font-semibold text-[#0E1726] mb-1"
+                    >
+                      Nome de usuário
+                    </label>
+                    <div className="relative">
+                      <UserIcon className="w-4 h-4 text-[#5A6577] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="login-username"
+                        type="text"
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        placeholder="Ex.: joao.silva"
+                        value={username}
+                        onChange={(e) => {
+                          setUsername(e.target.value);
+                          if (authError) clearAuthError();
+                        }}
+                        required
+                        className="w-full pl-9 pr-3.5 py-2.5 rounded-lg border border-[#E2E6ED] bg-[#F9FAFB] text-sm text-[#0E1726] placeholder:text-[#8A94A6] focus:outline-none focus:ring-2 focus:ring-[#B87314]"
+                      />
+                    </div>
+                  </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                  <div>
+                    <label
+                      htmlFor="login-password"
+                      className="block text-xs font-semibold text-[#0E1726] mb-1"
+                    >
+                      Senha
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[#5A6577] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="login-password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        placeholder="Digite sua senha"
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          if (authError) clearAuthError();
+                        }}
+                        required
+                        minLength={6}
+                        className="w-full pl-9 pr-10 py-2.5 rounded-lg border border-[#E2E6ED] bg-[#F9FAFB] text-sm text-[#0E1726] placeholder:text-[#8A94A6] focus:outline-none focus:ring-2 focus:ring-[#B87314]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                        className="p-1.5 text-[#5A6577] hover:text-[#0E1726] absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {authError && (
+                    <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800 flex items-start justify-between gap-2">
+                      <span>{authError}</span>
+                      <button
+                        type="button"
+                        onClick={clearAuthError}
+                        className="font-semibold underline shrink-0 cursor-pointer"
+                      >
+                        OK
+                      </button>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authLoading}
+                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#B87314] hover:bg-[#9A5E0D] text-white font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {authLoading ? 'Entrando...' : 'Entrar'}
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </form>
+
+                <div className="flex items-center gap-3 text-[11px] text-[#5A6577]">
+                  <span className="h-px flex-1 bg-[#E2E6ED]" />
+                  <span>ou</span>
+                  <span className="h-px flex-1 bg-[#E2E6ED]" />
+                </div>
+
                 <button
                   type="button"
                   onClick={signInWithGoogle}
                   disabled={authLoading}
-                  className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-lg bg-[#B87314] hover:bg-[#9A5E0D] text-white font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#E2E6ED] bg-white hover:bg-[#F4F5F7] text-[#0E1726] font-medium text-xs transition-colors cursor-pointer disabled:opacity-60"
                 >
-                  {authLoading ? 'Conectando...' : 'Entrar com conta Google'}
-                  <ArrowRight className="w-4 h-4" />
+                  <ShieldCheck className="w-4 h-4 text-[#B87314]" />
+                  Entrar com conta Google (liderança / admin)
                 </button>
-                <span className="text-xs text-slate-400 inline-flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-[#D9952C] shrink-0" />
-                  Acesso individual seguro via Firebase Auth
-                </span>
               </div>
             </div>
 

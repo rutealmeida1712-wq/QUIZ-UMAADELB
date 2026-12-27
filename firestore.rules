@@ -46,7 +46,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return isBootstrapAdmin() || (
-        isVerifiedEmail() &&
+        isSignedIn() &&
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -227,7 +227,7 @@ service cloud.firestore {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
       allow create: if isValidId(userId) &&
-        isVerifiedEmail() &&
+        (isAdmin() || isVerifiedEmail()) &&
         isValidUser(incoming()) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
@@ -242,7 +242,7 @@ service cloud.firestore {
           )
         );
       allow update: if isValidId(userId) &&
-        isVerifiedEmail() &&
+        isSignedIn() &&
         isValidUser(incoming()) &&
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
@@ -266,7 +266,7 @@ service cloud.firestore {
       allow get: if isValidId(userId) && (isAdmin() || isOwner(userId) || (isSignedIn() && existing().hidden == false));
       allow list: if isAdmin() || (isSignedIn() && resource.data.hidden == false);
       allow create: if isValidId(userId) &&
-        isVerifiedEmail() &&
+        isSignedIn() &&
         isValidLeaderboard(incoming()) &&
         incoming().uid == userId &&
         incoming().updatedAt == request.time &&
@@ -283,7 +283,7 @@ service cloud.firestore {
           )
         );
       allow update: if isValidId(userId) &&
-        isVerifiedEmail() &&
+        isSignedIn() &&
         isValidLeaderboard(incoming()) &&
         incoming().uid == existing().uid &&
         incoming().updatedAt == request.time &&
@@ -360,7 +360,7 @@ service cloud.firestore {
       allow get: if isValidSubmissionId(submissionId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isValidSubmissionId(submissionId) &&
-        isVerifiedEmail() &&
+        isSignedIn() &&
         isValidSubmission(incoming()) &&
         incoming().id == submissionId &&
         incoming().userId == request.auth.uid &&
