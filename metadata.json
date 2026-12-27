@@ -1,0 +1,6 @@
+{
+  "name": "UMAADELB – Quiz Bíblico",
+  "description": "Plataforma interativa de quiz bíblico diário, ranking e gestão da UMAADELB – União de Mocidade e Adolescentes da Assembleia de Deus El' Betel. Jovens – Forjados em Cristo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

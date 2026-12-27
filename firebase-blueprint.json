@@ -1,0 +1,196 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Documento marcador de usuário administrador.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil privado do participante (inclui PII isolada como e-mail).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9._\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "group": { "type": "string", "enum": ["Jovens", "Adolescentes", "Liderança"] },
+        "bio": { "type": "string", "maxLength": 240 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["participant", "admin"] },
+        "blocked": { "type": "boolean" },
+        "isOnline": { "type": "boolean" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "username", "email", "group", "role", "blocked", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Entrada pública de classificação no ranking (sem PII).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "group": { "type": "string", "enum": ["Jovens", "Adolescentes", "Liderança"] },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "totalPoints": { "type": "number" },
+        "totalCorrect": { "type": "integer" },
+        "totalAnswered": { "type": "integer" },
+        "daysParticipated": { "type": "integer" },
+        "streak": { "type": "integer" },
+        "lastChallengeDate": { "type": "string", "maxLength": 20 },
+        "hidden": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "username", "group", "totalPoints", "totalCorrect", "totalAnswered", "daysParticipated", "streak", "hidden", "updatedAt"]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "Pergunta do banco bíblico administrada pela liderança.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "statement": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "options": { "type": "array" },
+        "correctIndex": { "type": "integer" },
+        "theme": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "difficulty": { "type": "string", "enum": ["Fácil", "Médio", "Difícil"] },
+        "points": { "type": "integer" },
+        "reference": { "type": "string", "maxLength": 120 },
+        "explanation": { "type": "string", "maxLength": 600 },
+        "releaseAt": { "type": "string", "maxLength": 40 },
+        "closeAt": { "type": "string", "maxLength": 40 },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "statement", "options", "correctIndex", "theme", "difficulty", "points", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Challenge": {
+      "title": "Challenge",
+      "description": "Desafio diário publicado pelo administrador com janela de horário.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "theme": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["draft", "published", "blocked"] },
+        "releaseAt": { "type": "string", "maxLength": 40 },
+        "closeAt": { "type": "string", "maxLength": 40 },
+        "showCorrectAnswers": { "type": "string", "enum": ["immediate", "after_close", "never"] },
+        "showExplanation": { "type": "boolean" },
+        "questionCount": { "type": "integer" },
+        "totalPoints": { "type": "integer" },
+        "questions": { "type": "array" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "theme", "status", "releaseAt", "closeAt", "showCorrectAnswers", "showExplanation", "questionCount", "totalPoints", "questions", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Resposta enviada por um participante em um desafio diário.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "challengeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "challengeTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "userGroup": { "type": "string", "enum": ["Jovens", "Adolescentes", "Liderança"] },
+        "answers": { "type": "array" },
+        "answerTimes": { "type": "array" },
+        "questionScores": { "type": "array" },
+        "score": { "type": "number" },
+        "correctCount": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "submittedDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "challengeId", "challengeTitle", "userId", "userName", "userGroup", "answers", "score", "correctCount", "totalQuestions", "durationSeconds", "submittedDate", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Aviso ou comunicado publicado pela liderança da UMAADELB.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 3, "maxLength": 1200 },
+        "category": { "type": "string", "enum": ["Culto", "Desafio", "Evento", "Geral"] },
+        "pinned": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "body", "category", "pinned", "published", "authorName", "authorId", "createdAt", "updatedAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Configurações globais do aplicativo UMAADELB.",
+      "type": "object",
+      "properties": {
+        "orgName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "orgSubtitle": { "type": "string", "maxLength": 180 },
+        "slogan": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "verseText": { "type": "string", "maxLength": 400 },
+        "verseRef": { "type": "string", "maxLength": 80 },
+        "easyPoints": { "type": "integer" },
+        "mediumPoints": { "type": "integer" },
+        "hardPoints": { "type": "integer" },
+        "defaultShowAnswers": { "type": "string", "enum": ["immediate", "after_close", "never"] },
+        "registrationOpen": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgName", "slogan", "easyPoints", "mediumPoints", "hardPoints", "defaultShowAnswers", "registrationOpen", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Registro de administradores autorizados."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfis privados dos participantes com e-mail isolado."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Ranking público sem PII."
+    },
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/Question" },
+      "description": "Banco de perguntas bíblicas administrado."
+    },
+    "/challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/Challenge" },
+      "description": "Desafios diários e janelas de publicação."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Respostas imutáveis enviadas por participantes."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Avisos e comunicados da liderança."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Configurações institucionais do aplicativo."
+    }
+  }
+}
